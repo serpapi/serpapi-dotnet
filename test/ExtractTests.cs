@@ -62,6 +62,22 @@ public class ExtractTests
     }
 
     [Fact]
+    public async Task ExtractAsync_SendsLowercaseUrl_ForCaseInsensitiveDictionary()
+    {
+        var (client, requests) = CreateClient();
+        using var _ = client;
+
+        using var result = await client.ExtractAsync(new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["URL"] = "https://example.com/"
+        });
+
+        var query = QueryOf(Assert.Single(requests));
+        var url = Assert.Single(query, kv => string.Equals(kv.Key, "url", StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(new KeyValuePair<string, string>("url", "https://example.com/"), url);
+    }
+
+    [Fact]
     public async Task ExtractAsync_PassesExtraParametersThrough()
     {
         var (client, requests) = CreateClient();

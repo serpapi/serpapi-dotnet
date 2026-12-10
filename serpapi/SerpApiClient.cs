@@ -214,11 +214,15 @@ public sealed class SerpApiClient : IDisposable
         var extractParameters = new Dictionary<string, string>();
         foreach (var kvp in parameters)
         {
-            // engine and output are fixed by this method; BuildUrl appends output=json.
-            if (!string.Equals(kvp.Key, "engine", StringComparison.OrdinalIgnoreCase) &&
+            // url, engine and output are set by this method; BuildUrl appends output=json.
+            // url is re-added below under its lowercase name, so a dictionary with a
+            // case-insensitive comparer and a "URL" key still sends url=.
+            if (!string.Equals(kvp.Key, "url", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(kvp.Key, "engine", StringComparison.OrdinalIgnoreCase) &&
                 !string.Equals(kvp.Key, "output", StringComparison.OrdinalIgnoreCase))
                 extractParameters[kvp.Key] = kvp.Value;
         }
+        extractParameters["url"] = target;
         extractParameters["engine"] = "extract";
 
         var url = BuildUrl("/search", extractParameters, outputFormat: "json");
