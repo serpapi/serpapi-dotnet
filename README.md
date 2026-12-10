@@ -14,6 +14,7 @@ Query a vast range of data at scale, including web search results, flight schedu
 - `async`-first → non-blocking API with full `CancellationToken` support, plus sync convenience wrappers
 - `IAsyncEnumerable` pagination → stream every page of results with one loop
 - Dependency injection → `IHttpClientFactory` integration for ASP.NET Core / generic host
+- Extract API → turn any public web page into Markdown and structured data, or map and crawl a website
 - Broad reach → targets .NET Standard 2.0 and .NET 7, 8, 9, 10
 - Zero external runtime dependencies on modern .NET
 - Extensive documentation and real-world examples included throughout
@@ -252,6 +253,105 @@ Console.WriteLine(account["plan_id"]);
 ```
 
 It prints your account information: plan, searches left, usage this month, and more.
+
+### Extract API
+
+Get the main content of any public web page as Markdown, along with page information, meta tags, structured data (Open Graph, Twitter Card, Dublin Core, JSON-LD, microdata), inline links, images, videos, audios, and feeds.
+
+```csharp
+using var results = await client.ExtractAsync(new Dictionary<string, string>
+{
+    ["url"] = "https://example.com/"
+});
+Console.WriteLine(results["page_information"]);
+Console.WriteLine(results["markdown"]?.GetString());
+```
+
+`ExtractAsync` always sends `engine=extract` and `output=json`: `engine` and `output` entries in the dictionary are ignored, and the dictionary itself is left unchanged. A missing or empty `url` (the key is lowercase) throws an `ArgumentException` before any request is made. A synchronous `Extract(parameters)` wrapper is also available.
+
+A page that can't be extracted, for example because the URL doesn't return an HTML document, throws a `SerpApiException` with the API's reason. It is a `SerpApiHttpException` carrying the status code when the API answers with a non-2xx status, and a plain `SerpApiException` when it answers HTTP 200 with an `error` key. Catch `SerpApiException` to handle both:
+
+```csharp
+try
+{
+    using var results = await client.ExtractAsync(new Dictionary<string, string>
+    {
+        ["url"] = "https://example.com/"
+    });
+}
+catch (SerpApiException ex)
+{
+    Console.WriteLine($"Nothing extracted: {ex.Message}");
+}
+```
+
+To get only the page's Markdown as a `string`, call `MarkdownAsync` with the `extract` engine:
+
+```csharp
+string markdown = await client.MarkdownAsync(new Dictionary<string, string>
+{
+    ["engine"] = "extract",
+    ["url"] = "https://example.com/"
+});
+```
+
+The same method exposes two additional modes:
+
+- `map` lists the website's URLs from page links and sitemaps, and returns a `urls` array. Set `include_sitemap` to `false` to skip the sitemaps and list only URLs linked from the page. Set `include_subdomains` to `true` to include other subdomains, such as `blog.example.com` when starting from `www.example.com`; this also applies to crawl mode.
+- `crawl` follows links on the same website up to `max_pages` / `max_depth` and returns the extracted pages in a `pages` array. Crawl mode consumes one search credit per successfully extracted page, including the starting page. `max_pages` defaults to `10` (maximum `100`), so a crawl without it can consume up to 10 credits.
+
+```csharp
+// list the URLs of a website
+using var map = await client.ExtractAsync(new Dictionary<string, string>
+{
+    ["url"] = "https://books.toscrape.com/",
+    ["mode"] = "map"
+});
+Console.WriteLine(map["urls"]);
+
+// crawl a website and extract every visited page
+using var crawl = await client.ExtractAsync(new Dictionary<string, string>
+{
+    ["url"] = "https://books.toscrape.com/",
+    ["mode"] = "crawl",
+    ["max_pages"] = "3",
+    ["max_depth"] = "1"
+});
+Console.WriteLine(crawl["pages"]);
+```
+
+A `timeout` parameter is the Extract API fetch timeout in milliseconds and is sent to the API as is. The client's HTTP timeout is set with `SerpApiClientOptions.Timeout` and covers the whole request, so raise it for slow pages and crawls:
+
+```csharp
+using var client = new SerpApiClient(
+    Environment.GetEnvironmentVariable("SERPAPI_KEY")!,
+    new SerpApiClientOptions { Timeout = TimeSpan.FromMinutes(3) });
+
+using var results = await client.ExtractAsync(new Dictionary<string, string>
+{
+    ["url"] = "https://books.toscrape.com/",
+    ["mode"] = "crawl",
+    ["timeout"] = "60000"
+});
+```
+
+To extract a page found in the results, pass its URL to `ExtractAsync` again. Settings such as `device` or `include_tags` are not carried over, so pass them again if needed:
+
+```csharp
+using var page = await client.ExtractAsync(new Dictionary<string, string>
+{
+    ["url"] = "https://books.toscrape.com/"
+});
+var link = page["inline_links"]!.Value[0].GetProperty("link").GetString()!;
+using var linkedPage = await client.ExtractAsync(new Dictionary<string, string>
+{
+    ["url"] = link
+});
+```
+
+> **Note:** URLs of pages covered by a dedicated SerpApi engine (such as Google, Bing, eBay, or Walmart search pages) are redirected to that engine and return its results.
+
+see: [https://serpapi.com/extract-api](https://serpapi.com/extract-api)
 
 ## Examples with more search engines
 
