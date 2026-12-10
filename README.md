@@ -103,6 +103,7 @@ string rawHtml = await client.HtmlAsync(parameters);
 
 // search results as token-efficient Markdown, optimized for LLMs and AI agents
 string markdown = await client.MarkdownAsync(parameters);
+// or use the shorter alias: await client.MdAsync(parameters);
 ```
 
 → [SerpApi documentation](https://serpapi.com/search-api).
