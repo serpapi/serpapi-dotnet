@@ -267,7 +267,33 @@ Console.WriteLine(results["page_information"]);
 Console.WriteLine(results["markdown"]?.GetString());
 ```
 
-`ExtractAsync` always sends `engine=extract`: an `engine` entry in the dictionary is replaced, and the dictionary itself is left unchanged. A missing or empty `url` throws an `ArgumentException` before any request is made. A page that can't be extracted throws a `SerpApiException` carrying the API's reason; for example, a URL that doesn't return an HTML document throws a `SerpApiHttpException` with the HTTP status code. A synchronous `Extract(parameters)` wrapper is also available.
+`ExtractAsync` always sends `engine=extract` and `output=json`: `engine` and `output` entries in the dictionary are ignored, and the dictionary itself is left unchanged. A missing or empty `url` (the key is lowercase) throws an `ArgumentException` before any request is made. A synchronous `Extract(parameters)` wrapper is also available.
+
+A page that can't be extracted, for example because the URL doesn't return an HTML document, throws a `SerpApiException` with the API's reason. It is a `SerpApiHttpException` carrying the status code when the API answers with a non-2xx status, and a plain `SerpApiException` when it answers HTTP 200 with an `error` key. Catch `SerpApiException` to handle both:
+
+```csharp
+try
+{
+    using var results = await client.ExtractAsync(new Dictionary<string, string>
+    {
+        ["url"] = "https://example.com/"
+    });
+}
+catch (SerpApiException ex)
+{
+    Console.WriteLine($"Nothing extracted: {ex.Message}");
+}
+```
+
+To get only the page's Markdown as a `string`, call `MarkdownAsync` with the `extract` engine:
+
+```csharp
+string markdown = await client.MarkdownAsync(new Dictionary<string, string>
+{
+    ["engine"] = "extract",
+    ["url"] = "https://example.com/"
+});
+```
 
 The same method exposes two additional modes:
 
@@ -294,7 +320,7 @@ using var crawl = await client.ExtractAsync(new Dictionary<string, string>
 Console.WriteLine(crawl["pages"]);
 ```
 
-A `timeout` parameter is the Extract API fetch timeout in milliseconds and is sent to the API as is. The client's HTTP timeout is `SerpApiClientOptions.Timeout` (default 60 seconds) and covers the whole request, so raise it for slow pages and crawls:
+A `timeout` parameter is the Extract API fetch timeout in milliseconds and is sent to the API as is. The client's HTTP timeout is set with `SerpApiClientOptions.Timeout` and covers the whole request, so raise it for slow pages and crawls:
 
 ```csharp
 using var client = new SerpApiClient(

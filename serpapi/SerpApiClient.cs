@@ -179,8 +179,12 @@ public sealed class SerpApiClient : IDisposable
     /// </summary>
     /// <remarks>
     /// <para>
-    /// The <c>engine</c> parameter is always <c>extract</c>: any caller-supplied <c>engine</c>
-    /// key (compared case-insensitively) is replaced. All other parameters, such as <c>mode</c>
+    /// The required key is lowercase <c>url</c>; it is looked up with the dictionary's own
+    /// comparer, which is case-sensitive by default.
+    /// The <c>engine</c> parameter is always <c>extract</c> and the output is always JSON: any
+    /// caller-supplied <c>engine</c> or <c>output</c> key (compared case-insensitively) is dropped.
+    /// For the page as Markdown, call <see cref="MarkdownAsync"/> with <c>engine</c> set to
+    /// <c>extract</c>. All other parameters, such as <c>mode</c>
     /// (<c>scrape</c>, <c>map</c> or <c>crawl</c>), <c>max_pages</c>, <c>max_depth</c>,
     /// <c>include_subdomains</c>, <c>include_sitemap</c>, <c>device</c> or <c>include_tags</c>,
     /// are sent unchanged. The <paramref name="parameters"/> dictionary is not modified.
@@ -192,7 +196,7 @@ public sealed class SerpApiClient : IDisposable
     /// </para>
     /// <para>See https://serpapi.com/extract-api.</para>
     /// </remarks>
-    /// <param name="parameters">Extract API parameters. Must include "url" (absolute http(s) URL).</param>
+    /// <param name="parameters">Extract API parameters. Must include lowercase "url" (absolute http(s) URL).</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Parsed response with convenience accessors.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is null.</exception>
@@ -210,7 +214,9 @@ public sealed class SerpApiClient : IDisposable
         var extractParameters = new Dictionary<string, string>();
         foreach (var kvp in parameters)
         {
-            if (!string.Equals(kvp.Key, "engine", StringComparison.OrdinalIgnoreCase))
+            // engine and output are fixed by this method; BuildUrl appends output=json.
+            if (!string.Equals(kvp.Key, "engine", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(kvp.Key, "output", StringComparison.OrdinalIgnoreCase))
                 extractParameters[kvp.Key] = kvp.Value;
         }
         extractParameters["engine"] = "extract";

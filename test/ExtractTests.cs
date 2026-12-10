@@ -7,19 +7,24 @@ public class ExtractTests
     private const string ExtractJson =
         "{\"search_metadata\":{\"id\":\"abc\"},\"page_information\":{\"title\":\"Example Domain\"},\"markdown\":\"# Example Domain\"}";
 
-    private static (SerpApiClient Client, List<Uri> Requests) CreateClient()
+    private const string SecretKey = "secret_extract_key_42";
+
+    private static (SerpApiClient Client, List<Uri> Requests) CreateClient(
+        HttpStatusCode status = HttpStatusCode.OK,
+        string body = ExtractJson,
+        string apiKey = "test_key")
     {
         var requests = new List<Uri>();
         var handler = new MockHttpHandler((request, ct) =>
         {
             requests.Add(request.RequestUri!);
-            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            return Task.FromResult(new HttpResponseMessage(status)
             {
-                Content = new StringContent(ExtractJson)
+                Content = new StringContent(body)
             });
         });
 
-        var client = new SerpApiClient(new HttpClient(handler), new SerpApiClientOptions { ApiKey = "test_key" });
+        var client = new SerpApiClient(new HttpClient(handler), new SerpApiClientOptions { ApiKey = apiKey });
         return (client, requests);
     }
 
@@ -101,6 +106,72 @@ public class ExtractTests
         Assert.Equal(new KeyValuePair<string, string>("engine", "extract"), engine);
     }
 
+    [Theory]
+    [InlineData("output", "md")]
+    [InlineData("Output", "html")]
+    [InlineData("OUTPUT", "json")]
+    public async Task ExtractAsync_SendsExactlyOneJsonOutput(string outputKey, string outputValue)
+    {
+        var (client, requests) = CreateClient();
+        using var _ = client;
+
+        using var result = await client.ExtractAsync(new Dictionary<string, string>
+        {
+            ["url"] = "https://example.com/",
+            [outputKey] = outputValue
+        });
+
+        var outputs = QueryOf(Assert.Single(requests))
+            .Where(kv => string.Equals(kv.Key, "output", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+        Assert.Equal(new KeyValuePair<string, string>("output", "json"), Assert.Single(outputs));
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Http200WithErrorKey_ThrowsPlainSerpApiException()
+    {
+        var (client, requests) = CreateClient(
+            HttpStatusCode.OK,
+            "{\"search_metadata\":{\"status\":\"Success\"},\"error\":\"Unsupported content: the URL did not return an HTML document.\"}",
+            SecretKey);
+        using var _ = client;
+
+        // ThrowsAsync matches the exact type, so this also proves it is not a SerpApiHttpException.
+        var ex = await Assert.ThrowsAsync<SerpApiException>(
+            () => client.ExtractAsync(new Dictionary<string, string> { ["url"] = "https://httpbin.org/status/404" }));
+
+        Assert.Equal("Unsupported content: the URL did not return an HTML document.", ex.Message);
+        Assert.DoesNotContain(SecretKey, ex.ToString());
+        Assert.Single(requests);
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Http400_ThrowsSerpApiHttpException()
+    {
+        var (client, _) = CreateClient(HttpStatusCode.BadRequest, "{\"error\":\"Invalid url\"}", SecretKey);
+        using var __ = client;
+
+        var ex = await Assert.ThrowsAsync<SerpApiHttpException>(
+            () => client.ExtractAsync(new Dictionary<string, string> { ["url"] = "not a url" }));
+
+        Assert.Equal(400, ex.StatusCode);
+        Assert.Equal("Invalid url", ex.Message);
+        Assert.DoesNotContain(SecretKey, ex.ToString());
+    }
+
+    [Fact]
+    public async Task ExtractAsync_Http401_ThrowsSerpApiKeyException()
+    {
+        var (client, _) = CreateClient(HttpStatusCode.Unauthorized, "{\"error\":\"Invalid API key. Your API key should be here: https://serpapi.com/manage-api-key\"}", SecretKey);
+        using var __ = client;
+
+        var ex = await Assert.ThrowsAsync<SerpApiKeyException>(
+            () => client.ExtractAsync(new Dictionary<string, string> { ["url"] = "https://example.com/" }));
+
+        Assert.Contains("Invalid API key", ex.Message);
+        Assert.DoesNotContain(SecretKey, ex.ToString());
+    }
+
     [Fact]
     public async Task ExtractAsync_DoesNotMutateCallerParameters()
     {
@@ -111,6 +182,7 @@ public class ExtractTests
         {
             ["url"] = "https://example.com/",
             ["engine"] = "google",
+            ["output"] = "md",
             ["mode"] = "map"
         };
         var snapshot = new Dictionary<string, string>(parameters);
