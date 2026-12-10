@@ -14,9 +14,9 @@ internal static class SerpApiUserAgent
     private static readonly OSPlatform[] KnownPlatforms =
     {
         OSPlatform.Create("ANDROID"),
+        OSPlatform.Create("MACCATALYST"), // before IOS: Mac Catalyst also reports IOS
         OSPlatform.Create("IOS"),
         OSPlatform.Create("TVOS"),
-        OSPlatform.Create("MACCATALYST"),
         OSPlatform.Create("BROWSER"),
         OSPlatform.Create("FREEBSD"),
         OSPlatform.Windows,

@@ -65,7 +65,9 @@ public class UserAgentTests
             : "unknown";
         var arch = RuntimeInformation.OSArchitecture.ToString().ToLowerInvariant();
 
-        Assert.EndsWith($" dotnet/{Environment.Version} ({os}; {arch})", SerpApiClient.UserAgent);
+        // Contains, not EndsWith: a preview runtime appends a suffix such as -rc.1 to the version.
+        Assert.Contains($" dotnet/{Environment.Version}", SerpApiClient.UserAgent);
+        Assert.EndsWith($" ({os}; {arch})", SerpApiClient.UserAgent);
         Assert.Matches(new Regex(@"^serpapi-dotnet/\d+\.\d+\.\d+\S* dotnet/\d+\.\d+\.\d+\S* \([a-z]+; [a-z0-9]+\)$"), SerpApiClient.UserAgent);
     }
 
