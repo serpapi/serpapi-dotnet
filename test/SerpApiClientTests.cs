@@ -277,6 +277,30 @@ public class SerpApiClientTests
     }
 
     [Fact]
+    public async Task MdAsync_IsAliasForMarkdownAsync()
+    {
+        var handler = new MockHttpHandler((request, _) =>
+        {
+            Assert.Contains("output=md", request.RequestUri!.ToString());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("# Search results")
+            });
+        });
+
+        using var client = new SerpApiClient(new HttpClient(handler),
+            new SerpApiClientOptions { ApiKey = "key" });
+
+        var result = await client.MdAsync(new Dictionary<string, string>
+        {
+            ["engine"] = "google",
+            ["q"] = "test"
+        });
+
+        Assert.Equal("# Search results", result);
+    }
+
+    [Fact]
     public async Task SearchArchiveAsync_BuildsCorrectUrl()
     {
         string? capturedUrl = null;
@@ -812,6 +836,30 @@ public class SerpApiClientTests
             new SerpApiClientOptions { ApiKey = "key" });
 
         var result = client.Markdown(new Dictionary<string, string>
+        {
+            ["engine"] = "google",
+            ["q"] = "test"
+        });
+
+        Assert.Contains("results", result);
+    }
+
+    [Fact]
+    public void Md_SyncWorks()
+    {
+        var handler = new MockHttpHandler((request, _) =>
+        {
+            Assert.Contains("output=md", request.RequestUri!.ToString());
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("# results")
+            });
+        });
+
+        using var client = new SerpApiClient(new HttpClient(handler),
+            new SerpApiClientOptions { ApiKey = "key" });
+
+        var result = client.Md(new Dictionary<string, string>
         {
             ["engine"] = "google",
             ["q"] = "test"

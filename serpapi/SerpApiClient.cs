@@ -118,6 +118,14 @@ public sealed class SerpApiClient : IDisposable
     }
 
     /// <summary>
+    /// Alias for <see cref="MarkdownAsync"/>.
+    /// </summary>
+    public Task<string> MdAsync(
+        Dictionary<string, string> parameters,
+        CancellationToken cancellationToken = default)
+        => MarkdownAsync(parameters, cancellationToken);
+
+    /// <summary>
     /// Retrieve a previous search result from the archive (free, 0 credits).
     /// </summary>
     /// <param name="searchId">The search ID from SearchMetadata.</param>
@@ -295,6 +303,12 @@ public sealed class SerpApiClient : IDisposable
     /// </summary>
     public string Markdown(Dictionary<string, string> parameters)
         => Task.Run(() => MarkdownAsync(parameters)).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Alias for <see cref="Markdown"/>.
+    /// </summary>
+    public string Md(Dictionary<string, string> parameters)
+        => Markdown(parameters);
 
     /// <summary>
     /// Get search archive synchronously.
