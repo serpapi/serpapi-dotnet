@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace SerpApi.Tests;
 
@@ -473,5 +474,34 @@ public class AccountIntegrationTest
 
         Assert.NotNull(result["account_id"]);
         Assert.NotNull(result["api_key"]);
+    }
+}
+
+[Trait("Category", "Integration")]
+public class CallerSourceIntegrationTest
+{
+    private readonly ITestOutputHelper _output;
+
+    public CallerSourceIntegrationTest(ITestOutputHelper output) => _output = output;
+
+    // The library no longer adds source=dotnet (SerpApi#11027); a caller's source is sent as given.
+    [SkippableFact]
+    public async Task Search_WithCallerSource_Succeeds()
+    {
+        var apiKey = Environment.GetEnvironmentVariable("SERPAPI_KEY");
+        Skip.If(string.IsNullOrEmpty(apiKey), "SERPAPI_KEY not set");
+
+        using var client = new SerpApiClient(apiKey!);
+        using var result = await client.SearchAsync(new Dictionary<string, string>
+        {
+            ["engine"] = "google",
+            ["q"] = "coffee",
+            ["source"] = "serpapi-dotnet-test",
+            ["no_cache"] = "true"
+        });
+
+        _output.WriteLine($"search_metadata.id={result.SearchId} User-Agent={SerpApiClient.UserAgent}");
+        Assert.False(string.IsNullOrEmpty(result.SearchId));
+        Assert.True(result.OrganicResults!.Value.GetArrayLength() > 0);
     }
 }

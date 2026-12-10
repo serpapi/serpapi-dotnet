@@ -18,11 +18,18 @@ namespace SerpApi;
 /// </example>
 public sealed class SerpApiClient : IDisposable
 {
-    private const string DefaultSource = "dotnet";
-
     private readonly HttpClient _httpClient;
     private readonly SerpApiClientOptions _options;
     private readonly bool _ownsHttpClient;
+
+    /// <summary>
+    /// The <c>User-Agent</c> header sent with every request, which reports library usage to SerpApi,
+    /// e.g. <c>serpapi-dotnet/1.1.0 dotnet/10.0.0 (osx; arm64)</c>.
+    /// </summary>
+    /// <remarks>
+    /// It is set on each request, so an <see cref="HttpClient"/> passed to the client is never modified.
+    /// </remarks>
+    public static string UserAgent => SerpApiUserAgent.Value;
 
     /// <summary>
     /// Creates a new SerpApi client with the specified API key.
@@ -209,7 +216,6 @@ public sealed class SerpApiClient : IDisposable
             throw new SerpApiException($"Pagination URL must use HTTP(S), got '{parsedUri.Scheme}'.");
 
         var url = AppendQueryParamIfMissing(pageUrl, "api_key", Uri.EscapeDataString(_options.ApiKey!));
-        url = AppendQueryParamIfMissing(url, "source", DefaultSource);
         return await GetResponseAsync(url, cancellationToken).ConfigureAwait(false);
     }
 
@@ -339,9 +345,6 @@ public sealed class SerpApiClient : IDisposable
         if (includeOutput)
             queryParts.Add($"output={outputFormat}");
 
-        // Add source identifier
-        queryParts.Add($"source={DefaultSource}");
-
         return $"{_options.BaseUrl.TrimEnd('/')}{endpoint}?{string.Join("&", queryParts)}";
     }
 
@@ -365,7 +368,10 @@ public sealed class SerpApiClient : IDisposable
     {
         try
         {
-            using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+            // Set per request rather than on DefaultRequestHeaders: the HttpClient may be caller-owned or shared.
+            using var request = new HttpRequestMessage(HttpMethod.Get, url);
+            request.Headers.TryAddWithoutValidation("User-Agent", UserAgent);
+            using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
 
             var content = await response.Content.ReadAsStringAsync(
 #if NET7_0_OR_GREATER
