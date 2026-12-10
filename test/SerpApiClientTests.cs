@@ -76,7 +76,7 @@ public class SerpApiClientTests
         Assert.Contains("q=coffee", capturedUrl);
         Assert.Contains("location=Austin", capturedUrl);
         Assert.Contains("output=json", capturedUrl);
-        Assert.Contains("source=dotnet", capturedUrl);
+        Assert.DoesNotContain("source=", capturedUrl);
         Assert.StartsWith("https://serpapi.com/search?", capturedUrl);
     }
 
@@ -411,7 +411,7 @@ public class SerpApiClientTests
         Assert.NotNull(capturedUrl);
         Assert.Contains("start=10", capturedUrl!);
         Assert.Contains("api_key=key", capturedUrl!);
-        Assert.Contains("source=dotnet", capturedUrl!);
+        Assert.DoesNotContain("source=", capturedUrl!);
     }
 
     [Fact]

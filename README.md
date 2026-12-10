@@ -218,6 +218,18 @@ using var client = new SerpApiClient(
     new SerpApiClientOptions { ApiKey = "YOUR_API_KEY" });
 ```
 
+### Usage reporting
+
+Every request sends a `User-Agent` header so SerpApi can see which library, runtime and platform are in use:
+
+```
+serpapi-dotnet/1.1.0 dotnet/10.0.0 (osx; arm64)
+```
+
+Read it with `SerpApiClient.UserAgent`, for example to allow it through a proxy. The header is set on each request, so an `HttpClient` you pass in (directly or through `AddSerpApi`) is never modified. The SDK's value replaces any default `User-Agent` set on that `HttpClient`.
+
+The library does not add a `source` query parameter. If you pass `source` yourself, it is sent once, as given.
+
 ## APIs supported
 
 ### Location API
@@ -568,6 +580,8 @@ Most notable improvements:
 - Typed errors: `SerpApiKeyException`, `SerpApiHttpException`, `SerpApiTimeoutException`, `SerpApiException` (was a single `SerpApiSearchException`).
 - Built-in pagination: `NextPageAsync(response)` and `SearchPagesAsync(parameters)` (`IAsyncEnumerable`).
 - Dependency injection via `services.AddSerpApi(...)`.
+
+Behavior change: usage is reported in the `User-Agent` header (`serpapi-dotnet/<version> <runtime>/<runtime version> (<os>; <arch>)`), set on each request. The library no longer adds `source=dotnet` to the query, so a `source` you pass is sent once, as given. See [Usage reporting](#usage-reporting).
 
 ## Supported .NET versions
 
