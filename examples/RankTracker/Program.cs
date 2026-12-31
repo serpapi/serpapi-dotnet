@@ -5,11 +5,11 @@
 using SerpApi;
 using System.Text.Json;
 
-var apiKey = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("SERPAPI_KEY");
+var apiKey = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("SERPAPI_API_KEY");
 if (string.IsNullOrEmpty(apiKey))
 {
     Console.WriteLine("Usage: dotnet run -- <API_KEY>");
-    Console.WriteLine("   or: SERPAPI_KEY=... dotnet run");
+    Console.WriteLine("   or: SERPAPI_API_KEY=... dotnet run");
     return;
 }
 

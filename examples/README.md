@@ -18,7 +18,7 @@ Real-world use case examples for the SerpApi .NET SDK.
 ## Running
 
 ```bash
-export SERPAPI_KEY=your_key_here
+export SERPAPI_API_KEY=your_key_here
 cd LeadFinder
 dotnet run
 ```

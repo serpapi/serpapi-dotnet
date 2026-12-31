@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using SerpApi;
 
-var apiKey = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("SERPAPI_KEY");
+var apiKey = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("SERPAPI_API_KEY");
 if (string.IsNullOrEmpty(apiKey))
 {
     Console.WriteLine("Usage: dotnet run -- <API_KEY>");

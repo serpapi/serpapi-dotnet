@@ -35,7 +35,7 @@ dotnet add package serpapi
 ```csharp
 using SerpApi;
 
-using var client = new SerpApiClient(Environment.GetEnvironmentVariable("SERPAPI_KEY")!);
+using var client = new SerpApiClient(Environment.GetEnvironmentVariable("SERPAPI_API_KEY")!);
 
 using var results = await client.SearchAsync(new Dictionary<string, string>
 {
@@ -54,8 +54,8 @@ This example runs a search for "coffee" on Google Light. See the [playground](ht
 The SerpApi key can be obtained from [serpapi.com/signup](https://serpapi.com/users/sign_up?plan=free).
 
 Environment variables are a secure, safe, and easy way to manage secrets.
-Set `export SERPAPI_KEY=<secret_serpapi_key>` in your shell.
-.NET accesses these variables via `Environment.GetEnvironmentVariable("SERPAPI_KEY")`.
+Set `export SERPAPI_API_KEY=<secret_serpapi_key>` in your shell.
+.NET accesses these variables via `Environment.GetEnvironmentVariable("SERPAPI_API_KEY")`.
 
 ## Advanced usage with Google search engine
 
@@ -67,7 +67,7 @@ using SerpApi;
 
 // serpapi client created with an API key and optional configuration
 using var client = new SerpApiClient(
-    Environment.GetEnvironmentVariable("SERPAPI_KEY")!,
+    Environment.GetEnvironmentVariable("SERPAPI_API_KEY")!,
     new SerpApiClientOptions
     {
         Timeout = TimeSpan.FromSeconds(30) // HTTP timeout (default: 60s)
@@ -513,7 +513,7 @@ See [`examples/`](examples/) for runnable projects:
 | [DependencyInjection](examples/DependencyInjection/) | Enterprise integration | ASP.NET Core / generic host with `IHttpClientFactory` |
 
 ```bash
-export SERPAPI_KEY=your_key_here
+export SERPAPI_API_KEY=your_key_here
 cd examples/LeadFinder
 dotnet run
 ```
