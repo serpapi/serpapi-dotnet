@@ -119,7 +119,9 @@ public class SearchIntegrationTests : IClassFixture<IntegrationFixture>
     {
         Skip.If(_f.Client is null, "SERPAPI_KEY not set");
         Skip.If(!_f.Results.ContainsKey(key), $"Engine '{key}' not available");
-        return _f.Results[key];
+        var result = _f.Results[key];
+        Skip.If(result.Error is not null, $"Engine '{key}' returned no results: {result.Error}");
+        return result;
     }
 
     [SkippableFact]
@@ -379,6 +381,27 @@ public class MarkdownIntegrationTest
         });
 
         Assert.True(markdown.Length > 100);
+    }
+}
+
+[Trait("Category", "Integration")]
+public class NoResultsIntegrationTest
+{
+    [SkippableFact]
+    public async Task GoogleLight_NoResults_ReturnsErrorMessage()
+    {
+        var apiKey = Environment.GetEnvironmentVariable("SERPAPI_KEY");
+        Skip.If(string.IsNullOrEmpty(apiKey), "SERPAPI_KEY not set");
+
+        using var client = new SerpApiClient(apiKey!);
+        using var results = await client.SearchAsync(new Dictionary<string, string>
+        {
+            ["engine"] = "google_light",
+            ["q"] = "\"zxqvjkwpflmbtrg9471820\" \"qqwzzxjvkkpt55183\""
+        });
+
+        Assert.Contains("hasn't returned any results", results.Error);
+        Assert.False(string.IsNullOrEmpty(results.SearchId));
     }
 }
 

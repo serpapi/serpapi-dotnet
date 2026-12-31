@@ -130,4 +130,15 @@ public class SerpApiResponseTests
         var ex = Record.Exception(() => response.Dispose());
         Assert.Null(ex);
     }
+
+    [Theory]
+    [InlineData("""{"error":"No results"}""", "No results")]
+    [InlineData("""{"organic_results":[]}""", null)]
+    [InlineData("""{"error":null}""", null)]
+    [InlineData("""{"error":{"code":1}}""", null)]
+    public void Error_ReturnsStringMessageOrNull(string json, string? expected)
+    {
+        using var response = new SerpApiResponse(json);
+        Assert.Equal(expected, response.Error);
+    }
 }

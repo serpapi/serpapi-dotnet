@@ -75,6 +75,9 @@ public sealed class SerpApiClient : IDisposable
     /// <summary>
     /// Execute a search and return parsed JSON results.
     /// </summary>
+    /// <remarks>
+    /// A search without results succeeds: check <see cref="SerpApiResponse.Error"/> for the API's message.
+    /// </remarks>
     /// <param name="parameters">Search parameters. Must include "engine" key.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Parsed response with convenience accessors.</returns>
@@ -407,20 +410,12 @@ public sealed class SerpApiClient : IDisposable
         return $"{_options.BaseUrl.TrimEnd('/')}{endpoint}?{string.Join("&", queryParts)}";
     }
 
+    // Only the HTTP status decides whether a request failed. An "error" key on HTTP 200 (such as a
+    // search without results) is part of the response, exposed as SerpApiResponse.Error.
     private async Task<SerpApiResponse> GetResponseAsync(string url, CancellationToken cancellationToken)
     {
         var json = await GetStringAsync(url, cancellationToken).ConfigureAwait(false);
-        var response = ParseResponse(json);
-        try
-        {
-            ThrowIfError(response);
-            return response;
-        }
-        catch
-        {
-            response.Dispose();
-            throw;
-        }
+        return ParseResponse(json);
     }
 
     private async Task<string> GetStringAsync(string url, CancellationToken cancellationToken)
@@ -466,20 +461,6 @@ public sealed class SerpApiClient : IDisposable
         catch (HttpRequestException ex)
         {
             throw new SerpApiException($"HTTP request failed: {ex.Message}", ex);
-        }
-    }
-
-    private static void ThrowIfError(SerpApiResponse response)
-    {
-        var error = response["error"];
-        if (error != null && error.Value.ValueKind == JsonValueKind.String)
-        {
-            var message = error.Value.GetString()!;
-            if (message.IndexOf("Invalid API key", StringComparison.OrdinalIgnoreCase) >= 0)
-            {
-                throw new SerpApiKeyException(message);
-            }
-            throw new SerpApiException(message);
         }
     }
 

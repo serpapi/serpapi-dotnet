@@ -118,7 +118,7 @@ public class SerpApiClientTests
     {
         var json = """{"error": "Invalid API key. Your API key should be here: https://serpapi.com/manage-api-key"}""";
         var handler = new MockHttpHandler((_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
             {
                 Content = new StringContent(json)
             }));
@@ -547,7 +547,7 @@ public class SerpApiClientTests
     {
         var json = """{"error": "Invalid API key. Your API key should be here: https://serpapi.com/manage-api-key"}""";
         var handler = new MockHttpHandler((_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.Unauthorized)
             {
                 Content = new StringContent(json)
             }));
@@ -957,38 +957,56 @@ public class SerpApiClientTests
         Assert.IsAssignableFrom<JsonException>(ex.InnerException);
     }
 
-    // --- Non-API-key error from response body ---
+    // --- "error" key in the response body ---
 
     [Fact]
-    public async Task SearchAsync_ThrowsGenericExceptionOnNonKeyError()
+    public async Task SearchAsync_Http200WithError_ReturnsResponse()
     {
-        var json = """{"error": "Google hasn't returned any results for this query."}""";
-        var handler = new MockHttpHandler((_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
-            {
-                Content = new StringContent(json)
-            }));
+        using var client = CreateNoResultsClient();
 
-        using var client = new SerpApiClient(new HttpClient(handler),
-            new SerpApiClientOptions { ApiKey = "key" });
+        using var results = await client.SearchAsync(new Dictionary<string, string>
+        {
+            ["engine"] = "google",
+            ["q"] = "xyznonexistent123"
+        });
 
-        var ex = await Assert.ThrowsAsync<SerpApiException>(() =>
-            client.SearchAsync(new Dictionary<string, string>
-            {
-                ["engine"] = "google",
-                ["q"] = "xyznonexistent123"
-            }));
-
-        Assert.IsNotType<SerpApiKeyException>(ex);
-        Assert.Contains("Google hasn't returned", ex.Message);
+        Assert.Equal(NoResultsMessage, results.Error);
+        Assert.Equal("abc123", results.SearchId);
+        Assert.Null(results.OrganicResults);
     }
 
     [Fact]
-    public async Task SearchAsync_ThrowsGenericExceptionOnQuotaError()
+    public async Task SearchArchiveAsync_Http200WithError_ReturnsResponse()
+    {
+        using var client = CreateNoResultsClient();
+
+        using var results = await client.SearchArchiveAsync("abc123");
+
+        Assert.Equal(NoResultsMessage, results.Error);
+        Assert.Equal("abc123", results.SearchId);
+    }
+
+    [Fact]
+    public async Task SearchPagesAsync_Http200WithError_YieldsPageAndStops()
+    {
+        using var client = CreateNoResultsClient();
+
+        var errors = new List<string?>();
+        await foreach (var page in client.SearchPagesAsync(new Dictionary<string, string> { ["engine"] = "google" }))
+        {
+            using (page)
+                errors.Add(page.Error);
+        }
+
+        Assert.Equal(NoResultsMessage, Assert.Single(errors));
+    }
+
+    [Fact]
+    public async Task SearchAsync_QuotaHttpError_ThrowsHttpException()
     {
         const string message = "You have run out of searches. Upgrade your API key plan.";
         var handler = new MockHttpHandler((_, _) =>
-            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.TooManyRequests)
             {
                 Content = new StringContent($"{{\"error\":\"{message}\"}}")
             }));
@@ -996,15 +1014,28 @@ public class SerpApiClientTests
         using var client = new SerpApiClient(new HttpClient(handler),
             new SerpApiClientOptions { ApiKey = "key" });
 
-        var exception = await Assert.ThrowsAsync<SerpApiException>(() =>
+        var exception = await Assert.ThrowsAsync<SerpApiHttpException>(() =>
             client.SearchAsync(new Dictionary<string, string>
             {
                 ["engine"] = "google",
                 ["q"] = "test"
             }));
 
-        Assert.IsNotType<SerpApiKeyException>(exception);
+        Assert.Equal(429, exception.StatusCode);
         Assert.Equal(message, exception.Message);
+    }
+
+    private const string NoResultsMessage = "Google hasn't returned any results for this query.";
+
+    private static SerpApiClient CreateNoResultsClient()
+    {
+        var json = $$"""{"search_metadata":{"id":"abc123","status":"Success"},"error":"{{NoResultsMessage}}"}""";
+        var handler = new MockHttpHandler((_, _) =>
+            Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(json)
+            }));
+        return new SerpApiClient(new HttpClient(handler), new SerpApiClientOptions { ApiKey = "key" });
     }
 
     // --- Dispose safety ---

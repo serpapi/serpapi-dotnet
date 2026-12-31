@@ -76,3 +76,20 @@ catch (SerpApiException ex)
 {
     Console.WriteLine($"  Error: {ex.Message}");
 }
+
+// 5. A search without results is successful: it doesn't throw, the message is in Error
+Console.WriteLine("\n=== Search without results ===");
+try
+{
+    using var results = await safeClient.SearchAsync(new Dictionary<string, string>
+    {
+        ["engine"] = "google_light",
+        ["q"] = "\"zxqvjkwpflmbtrg9471820\" \"qqwzzxjvkkpt55183\""
+    });
+    Console.WriteLine($"  Message: {results.Error ?? "none"}");
+    Console.WriteLine($"  Search ID: {results.SearchId}");
+}
+catch (SerpApiException ex)
+{
+    Console.WriteLine($"  Error: {ex.Message}");
+}
