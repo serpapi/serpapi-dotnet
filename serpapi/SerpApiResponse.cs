@@ -61,6 +61,21 @@ public sealed class SerpApiResponse : IDisposable
     }
 
     /// <summary>
+    /// The API's message when the request succeeded (HTTP 200) but has nothing to return, such as
+    /// "Google hasn't returned any results for this query." Null when there is no message.
+    /// Requests that fail with any other HTTP status throw a <see cref="SerpApiException"/> instead.
+    /// </summary>
+    public string? Error
+    {
+        get
+        {
+            if (this["error"] is { ValueKind: JsonValueKind.String } error)
+                return error.GetString();
+            return null;
+        }
+    }
+
+    /// <summary>
     /// Pagination info from serpapi_pagination, if present.
     /// </summary>
     public JsonElement? Pagination => this["serpapi_pagination"];

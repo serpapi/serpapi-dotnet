@@ -171,12 +171,18 @@ await foreach (var page in client.SearchPagesAsync(parameters, maxPages: 5))
 try
 {
     using var results = await client.SearchAsync(parameters);
+    if (results.Error is { } error)
+        Console.WriteLine(error); // "Google hasn't returned any results for this query."
 }
 catch (SerpApiKeyException)       { /* 401 — invalid API key */ }
 catch (SerpApiHttpException ex)   { /* 429, 500, etc — ex.StatusCode */ }
 catch (SerpApiTimeoutException)   { /* request timed out */ }
 catch (SerpApiException ex)       { /* catch-all */ }
 ```
+
+Only the HTTP status decides whether a request failed. A search without results is still successful (HTTP 200), so it doesn't throw: the API's message is in `results.Error`, and `results.SearchId` and the rest of the response remain available. `results.Error` is `null` when there is no message.
+
+> **Breaking change since 1.0.0:** an HTTP 200 response with an `error` key used to throw a `SerpApiException`. If you catch that exception to detect empty results, check `results.Error` instead.
 
 ### Dependency injection
 
@@ -269,7 +275,7 @@ Console.WriteLine(results["markdown"]?.GetString());
 
 `ExtractAsync` always sends `engine=extract` and `output=json`: `engine` and `output` entries in the dictionary are ignored, and the dictionary itself is left unchanged. A missing or empty `url` (the key is lowercase) throws an `ArgumentException` before any request is made. A synchronous `Extract(parameters)` wrapper is also available.
 
-A page that can't be extracted, for example because the URL doesn't return an HTML document, throws a `SerpApiException` with the API's reason. It is a `SerpApiHttpException` carrying the status code when the API answers with a non-2xx status, and a plain `SerpApiException` when it answers HTTP 200 with an `error` key. Catch `SerpApiException` to handle both:
+A page that can't be extracted, for example because the URL doesn't return an HTML document, is reported in one of two ways. When the API answers HTTP 200, the reason is in `results.Error`. When it answers with any other status, a `SerpApiHttpException` carries the status code and the reason:
 
 ```csharp
 try
@@ -278,10 +284,11 @@ try
     {
         ["url"] = "https://example.com/"
     });
+    Console.WriteLine(results.Error ?? results["markdown"]?.GetString());
 }
-catch (SerpApiException ex)
+catch (SerpApiHttpException ex)
 {
-    Console.WriteLine($"Nothing extracted: {ex.Message}");
+    Console.WriteLine($"HTTP {ex.StatusCode}: {ex.Message}");
 }
 ```
 
@@ -295,7 +302,7 @@ string markdown = await client.MarkdownAsync(new Dictionary<string, string>
 });
 ```
 
-> **Warning:** `MarkdownAsync` doesn't throw for every page that can't be extracted. When the API answers HTTP 200, the error comes back as the Markdown text itself, starting with `## Error`. To detect failures reliably, call `ExtractAsync` and read `results["markdown"]`.
+> **Warning:** `MarkdownAsync` doesn't throw for every page that can't be extracted. When the API answers HTTP 200, the error comes back as the Markdown text itself, starting with `## Error`. To detect failures reliably, call `ExtractAsync`, check `results.Error`, then read `results["markdown"]`.
 
 `ExtractAsync` exposes two additional modes:
 

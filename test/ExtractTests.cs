@@ -144,20 +144,19 @@ public class ExtractTests
     }
 
     [Fact]
-    public async Task ExtractAsync_Http200WithErrorKey_ThrowsPlainSerpApiException()
+    public async Task ExtractAsync_Http200WithErrorKey_ReturnsResponse()
     {
         var (client, requests) = CreateClient(
             HttpStatusCode.OK,
-            "{\"search_metadata\":{\"status\":\"Success\"},\"error\":\"Unsupported content: the URL did not return an HTML document.\"}",
+            "{\"search_metadata\":{\"id\":\"abc123\",\"status\":\"Success\"},\"error\":\"Unsupported content: the URL did not return an HTML document.\"}",
             SecretKey);
         using var _ = client;
 
-        // ThrowsAsync matches the exact type, so this also proves it is not a SerpApiHttpException.
-        var ex = await Assert.ThrowsAsync<SerpApiException>(
-            () => client.ExtractAsync(new Dictionary<string, string> { ["url"] = "https://httpbin.org/status/404" }));
+        using var results = await client.ExtractAsync(
+            new Dictionary<string, string> { ["url"] = "https://httpbin.org/status/404" });
 
-        Assert.Equal("Unsupported content: the URL did not return an HTML document.", ex.Message);
-        Assert.DoesNotContain(SecretKey, ex.ToString());
+        Assert.Equal("Unsupported content: the URL did not return an HTML document.", results.Error);
+        Assert.Equal("abc123", results.SearchId);
         Assert.Single(requests);
     }
 
