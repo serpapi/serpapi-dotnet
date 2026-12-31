@@ -14,7 +14,7 @@ catch (SerpApiKeyException ex)
 }
 
 // 2. Invalid API key (requires network)
-var apiKey = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("SERPAPI_KEY");
+var apiKey = args.Length > 0 ? args[0] : Environment.GetEnvironmentVariable("SERPAPI_API_KEY");
 if (string.IsNullOrEmpty(apiKey))
 {
     Console.WriteLine("\nSkipping network tests (no API key).");

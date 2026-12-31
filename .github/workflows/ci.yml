@@ -35,17 +35,17 @@ jobs:
       - name: Test
         run: dotnet test --no-build --configuration Release
         env:
-          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
 
       - name: Run examples
         shell: bash
         env:
-          SERPAPI_KEY: ${{ secrets.SERPAPI_KEY }}
+          SERPAPI_API_KEY: ${{ secrets.SERPAPI_API_KEY }}
         run: |
           for proj in examples/*/; do
             name=$(basename "$proj")
             echo "::group::$name"
-            dotnet run --project "$proj" --configuration Release -- "$SERPAPI_KEY"
+            dotnet run --project "$proj" --configuration Release -- "$SERPAPI_API_KEY"
             echo "::endgroup::"
           done
 
