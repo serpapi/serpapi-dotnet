@@ -295,7 +295,9 @@ string markdown = await client.MarkdownAsync(new Dictionary<string, string>
 });
 ```
 
-The same method exposes two additional modes:
+> **Warning:** `MarkdownAsync` doesn't throw for every page that can't be extracted. When the API answers HTTP 200, the error comes back as the Markdown text itself, starting with `## Error`. To detect failures reliably, call `ExtractAsync` and read `results["markdown"]`.
+
+`ExtractAsync` exposes two additional modes:
 
 - `map` lists the website's URLs from page links and sitemaps, and returns a `urls` array. Set `include_sitemap` to `false` to skip the sitemaps and list only URLs linked from the page. Set `include_subdomains` to `true` to include other subdomains, such as `blog.example.com` when starting from `www.example.com`; this also applies to crawl mode.
 - `crawl` follows links on the same website up to `max_pages` / `max_depth` and returns the extracted pages in a `pages` array. Crawl mode consumes one search credit per successfully extracted page, including the starting page. `max_pages` defaults to `10` (maximum `100`), so a crawl without it can consume up to 10 credits.
