@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Xunit;
+using Xunit.Abstractions;
 
 namespace SerpApi.Tests;
 
@@ -456,6 +457,61 @@ public class LocationIntegrationTest
         var first = result[0];
         Assert.True(first.TryGetProperty("name", out _));
         Assert.True(first.TryGetProperty("google_id", out _));
+    }
+}
+
+[Trait("Category", "Integration")]
+public class ExtractScrapeIntegrationTest
+{
+    private readonly ITestOutputHelper _output;
+    public ExtractScrapeIntegrationTest(ITestOutputHelper output) => _output = output;
+
+    [SkippableFact]
+    public async Task Extract_ScrapesPage()
+    {
+        var apiKey = Environment.GetEnvironmentVariable("SERPAPI_KEY");
+        Skip.If(string.IsNullOrEmpty(apiKey), "SERPAPI_KEY not set");
+
+        using var client = new SerpApiClient(apiKey!);
+        using var result = await client.ExtractAsync(new Dictionary<string, string>
+        {
+            ["url"] = "https://example.com/"
+        });
+        _output.WriteLine($"extract scrape search_metadata.id={result.SearchId}");
+
+        Assert.NotNull(result.SearchId);
+        var pageInformation = result["page_information"];
+        Assert.NotNull(pageInformation);
+        Assert.Equal(JsonValueKind.Object, pageInformation!.Value.ValueKind);
+    }
+}
+
+[Trait("Category", "Integration")]
+public class ExtractMapIntegrationTest
+{
+    private readonly ITestOutputHelper _output;
+    public ExtractMapIntegrationTest(ITestOutputHelper output) => _output = output;
+
+    [SkippableFact]
+    public async Task Extract_MapMode_ReturnsUrls()
+    {
+        var apiKey = Environment.GetEnvironmentVariable("SERPAPI_KEY");
+        Skip.If(string.IsNullOrEmpty(apiKey), "SERPAPI_KEY not set");
+
+        // example.com has no same-site links or sitemap, so map mode returns no "urls" for it.
+        using var client = new SerpApiClient(apiKey!);
+        using var result = await client.ExtractAsync(new Dictionary<string, string>
+        {
+            ["url"] = "https://books.toscrape.com/",
+            ["mode"] = "map"
+        });
+        _output.WriteLine($"extract map search_metadata.id={result.SearchId}");
+
+        Assert.NotNull(result.SearchId);
+        var urls = result["urls"];
+        Assert.True(urls.HasValue, $"No urls found! keys available: {string.Join(", ", result.Root.EnumerateObject().Select(p => p.Name))}");
+        Assert.Equal(JsonValueKind.Array, urls!.Value.ValueKind);
+        Assert.True(urls.Value.GetArrayLength() > 0);
     }
 }
 

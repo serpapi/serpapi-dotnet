@@ -174,6 +174,62 @@ public sealed class SerpApiClient : IDisposable
     }
 
     /// <summary>
+    /// Extract the main content of a web page as Markdown, along with page information,
+    /// meta tags, structured data, inline links, images and feeds, using the Extract API.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// The required key is lowercase <c>url</c>; it is looked up with the dictionary's own
+    /// comparer, which is case-sensitive by default.
+    /// The <c>engine</c> parameter is always <c>extract</c> and the output is always JSON: any
+    /// caller-supplied <c>engine</c> or <c>output</c> key (compared case-insensitively) is dropped.
+    /// For the page as Markdown, call <see cref="MarkdownAsync"/> with <c>engine</c> set to
+    /// <c>extract</c>. All other parameters, such as <c>mode</c>
+    /// (<c>scrape</c>, <c>map</c> or <c>crawl</c>), <c>max_pages</c>, <c>max_depth</c>,
+    /// <c>include_subdomains</c>, <c>include_sitemap</c>, <c>device</c> or <c>include_tags</c>,
+    /// are sent unchanged. The <paramref name="parameters"/> dictionary is not modified.
+    /// </para>
+    /// <para>
+    /// A <c>timeout</c> parameter is the Extract API fetch timeout in milliseconds. The HTTP
+    /// timeout of this client is <see cref="SerpApiClientOptions.Timeout"/>; raise it for
+    /// slow pages and crawls.
+    /// </para>
+    /// <para>See https://serpapi.com/extract-api.</para>
+    /// </remarks>
+    /// <param name="parameters">Extract API parameters. Must include lowercase "url" (absolute http(s) URL).</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Parsed response with convenience accessors.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="parameters"/> is null.</exception>
+    /// <exception cref="ArgumentException">The "url" parameter is missing or empty.</exception>
+    public async Task<SerpApiResponse> ExtractAsync(
+        Dictionary<string, string> parameters,
+        CancellationToken cancellationToken = default)
+    {
+        if (parameters is null)
+            throw new ArgumentNullException(nameof(parameters));
+
+        if (!parameters.TryGetValue("url", out var target) || string.IsNullOrWhiteSpace(target))
+            throw new ArgumentException("url parameter is required by the extract API.", nameof(parameters));
+
+        var extractParameters = new Dictionary<string, string>();
+        foreach (var kvp in parameters)
+        {
+            // url, engine and output are set by this method; BuildUrl appends output=json.
+            // url is re-added below under its lowercase name, so a dictionary with a
+            // case-insensitive comparer and a "URL" key still sends url=.
+            if (!string.Equals(kvp.Key, "url", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(kvp.Key, "engine", StringComparison.OrdinalIgnoreCase) &&
+                !string.Equals(kvp.Key, "output", StringComparison.OrdinalIgnoreCase))
+                extractParameters[kvp.Key] = kvp.Value;
+        }
+        extractParameters["url"] = target;
+        extractParameters["engine"] = "extract";
+
+        var url = BuildUrl("/search", extractParameters, outputFormat: "json");
+        return await GetResponseAsync(url, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
     /// Fetch the next page of results from a previous search response.
     /// </summary>
     /// <param name="response">A previous SerpApiResponse that contains pagination info.</param>
@@ -313,6 +369,12 @@ public sealed class SerpApiClient : IDisposable
     /// </summary>
     public JsonElement Location(string query, int limit = 5)
         => Task.Run(() => LocationAsync(query, limit)).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Extract a web page synchronously. Prefer <see cref="ExtractAsync"/> for non-blocking usage.
+    /// </summary>
+    public SerpApiResponse Extract(Dictionary<string, string> parameters)
+        => Task.Run(() => ExtractAsync(parameters)).GetAwaiter().GetResult();
 
     // --- Private helpers ---
 
